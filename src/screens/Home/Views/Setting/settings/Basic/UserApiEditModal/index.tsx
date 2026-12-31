@@ -1,83 +1,30 @@
 import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
 import Text from '@/components/common/Text'
 import { View, TouchableOpacity } from 'react-native'
-import { createStyle, openUrl } from '@/utils/tools'
+import { createStyle, openUrl, tipDialog, toast } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import Dialog, { type DialogType } from '@/components/common/Dialog'
 import Button from '@/components/common/Button'
 import List from './List'
-import ImportBtn from './ImportBtn'
+import ScriptSyncModal, { type ScriptSyncModalType } from './ScriptSyncModal'
+import { getUserApiSyncConfig } from '@/utils/data'
+import { syncUserApisFromUrl } from '@/core/userApiSync'
 
-// interface UrlInputType {
-//   setText: (text: string) => void
-//   getText: () => string
-//   focus: () => void
-// }
-// const UrlInput = forwardRef<UrlInputType, {}>((props, ref) => {
-//   const theme = useTheme()
-//   const t = useI18n()
-//   const [text, setText] = useState('')
-//   const inputRef = useRef<InputType>(null)
-//   const [height, setHeight] = useState(100)
-
-//   useImperativeHandle(ref, () => ({
-//     getText() {
-//       return text.trim()
-//     },
-//     setText(text) {
-//       setText(text)
-//     },
-//     focus() {
-//       inputRef.current?.focus()
-//     },
-//   }))
-
-//   const handleLayout = useCallback(({ nativeEvent }: LayoutChangeEvent) => {
-//     setHeight(nativeEvent.layout.height)
-//   }, [])
-
-//   return (
-//     <View style={styles.inputContent} onLayout={handleLayout}>
-//       <Input
-//         ref={inputRef}
-//         value={text}
-//         onChangeText={setText}
-//         textAlignVertical="top"
-//         placeholder={t('setting_dislike_list_input_tip')}
-//         size={12}
-//         style={{ ...styles.input, height, backgroundColor: theme['c-primary-input-background'] }}
-//       />
-//     </View>
-//   )
-// })
-
-
-// export interface UserApiEditModalProps {
-//   onSave: (rules: string) => void
-//   // onSourceChange: SourceSelectorProps['onSourceChange']
-// }
 export interface UserApiEditModalType {
   show: () => void
 }
 
 export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
   const dialogRef = useRef<DialogType>(null)
-  // const sourceSelectorRef = useRef<SourceSelectorType>(null)
-  // const inputRef = useRef<UrlInputType>(null)
+  const syncModalRef = useRef<ScriptSyncModalType>(null)
   const [visible, setVisible] = useState(false)
+  const [syncing, setSyncing] = useState(false)
   const theme = useTheme()
   const t = useI18n()
 
   const handleShow = () => {
     dialogRef.current?.setVisible(true)
-    // requestAnimationFrame(() => {
-    // inputRef.current?.setText('')
-    // sourceSelectorRef.current?.setSource(source)
-    // setTimeout(() => {
-    //   inputRef.current?.focus()
-    // }, 300)
-    // })
   }
   useImperativeHandle(ref, () => ({
     show() {
@@ -95,6 +42,43 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
     dialogRef.current?.setVisible(false)
   }
 
+  const handleQuickSync = async() => {
+    if (syncing) return
+    const config = await getUserApiSyncConfig()
+    if (!config.url) {
+      syncModalRef.current?.show()
+      return
+    }
+    setSyncing(true)
+    toast(t('user_api_sync_loading'))
+    try {
+      const res = await syncUserApisFromUrl(config.url, {
+        removeMissing: config.removeMissing,
+        autoSync: config.autoSync,
+      })
+      const summary = t('user_api_sync_result', {
+        added: res.added,
+        updated: res.updated,
+        unchanged: res.unchanged,
+        removed: res.removed,
+        failed: res.failed,
+      })
+      if (res.errors.length) {
+        void tipDialog({
+          title: t('user_api_sync_title'),
+          message: `${summary}\n\n${res.errors.join('\n')}`,
+          btnText: t('ok'),
+        })
+      } else {
+        toast(summary, 'long')
+      }
+    } catch (err: any) {
+      toast(t('user_api_sync_failed_tip', { message: err?.message ?? String(err) }), 'long')
+    } finally {
+      setSyncing(false)
+    }
+  }
+
   const openFAQPage = () => {
     void openUrl('https://lyswhut.github.io/lx-music-doc/mobile/custom-source')
   }
@@ -104,7 +88,6 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
       ? (
           <Dialog ref={dialogRef} bgHide={false}>
             <View style={styles.content}>
-              {/* <UrlInput ref={inputRef} /> */}
               <Text size={16} style={styles.title}>{t('user_api_title')}</Text>
               <List />
               <View style={styles.tips}>
@@ -117,14 +100,25 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
                 <View>
                   <Text style={styles.tipsText} size={12}>{t('user_api_note')}</Text>
                 </View>
+                <View>
+                  <Text style={styles.tipsText} size={11} color={theme['c-font-label']}>{t('user_api_sync_longpress_tip')}</Text>
+                </View>
               </View>
             </View>
             <View style={styles.btns}>
               <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleCancel}>
                 <Text size={14} color={theme['c-button-font']}>{t('close')}</Text>
               </Button>
-              <ImportBtn btnStyle={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} />
+              <Button
+                style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }}
+                disabled={syncing}
+                onPress={() => { void handleQuickSync() }}
+                onLongPress={() => { syncModalRef.current?.show() }}
+              >
+                <Text size={14} color={theme['c-button-font']}>{syncing ? t('user_api_sync_loading') : t('user_api_sync_btn')}</Text>
+              </Button>
             </View>
+            <ScriptSyncModal ref={syncModalRef} />
           </Dialog>
         ) : null
   )
@@ -133,7 +127,6 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
 
 const styles = createStyle({
   content: {
-    // flexGrow: 1,
     flexShrink: 1,
     paddingHorizontal: 8,
     paddingTop: 15,
@@ -143,7 +136,6 @@ const styles = createStyle({
   title: {
     marginBottom: 15,
     textAlign: 'center',
-    // backgroundColor: 'rgba(0, 0, 0, 0.2)',
   },
   tips: {
     paddingHorizontal: 7,
@@ -154,15 +146,12 @@ const styles = createStyle({
   tipsText: {
     marginTop: 8,
     textAlignVertical: 'bottom',
-    // lineHeight: 18,
-    // backgroundColor: 'rgba(0, 0, 0, 0.2)',
   },
   btns: {
     flexDirection: 'row',
     justifyContent: 'center',
     paddingBottom: 15,
     paddingLeft: 15,
-    // paddingRight: 15,
   },
   btn: {
     flex: 1,
@@ -172,5 +161,3 @@ const styles = createStyle({
     marginRight: 15,
   },
 })
-
-

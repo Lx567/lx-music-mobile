@@ -23,6 +23,24 @@ declare namespace LX {
       homepage: string
       version: string
       sources?: UserApiSources
+      remoteUrl?: string
+      syncedFrom?: string
+    }
+
+    interface UserApiSyncConfig {
+      url: string
+      autoSync: boolean
+      removeMissing: boolean
+      lastSyncTime: number
+    }
+
+    interface UserApiSyncResult {
+      added: number
+      updated: number
+      unchanged: number
+      removed: number
+      failed: number
+      errors: string[]
     }
 
     interface UserApiStatus {

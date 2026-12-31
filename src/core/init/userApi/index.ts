@@ -3,7 +3,8 @@ import { log, setUserApiList, setUserApiStatus } from '@/core/userApi'
 import settingState from '@/store/setting/state'
 import BackgroundTimer from 'react-native-background-timer'
 import { fetchData } from './request'
-import { getUserApiList } from '@/utils/data'
+import { getUserApiList, getUserApiSyncConfig } from '@/utils/data'
+import { syncUserApisFromUrl } from '@/core/userApiSync'
 import { confirmDialog, openUrl, tipDialog } from '@/utils/tools'
 
 
@@ -253,4 +254,18 @@ export default async(setting: LX.AppSetting) => {
   })
 
   setUserApiList(await getUserApiList())
+
+  void getUserApiSyncConfig().then(config => {
+    if (!config.autoSync || !config.url) return
+    return syncUserApisFromUrl(config.url, {
+      removeMissing: config.removeMissing,
+      autoSync: config.autoSync,
+    }).then(res => {
+      if (res.added || res.updated || res.removed) {
+        log.r_info(`[userApiSync] startup synced: +${res.added}, updated ${res.updated}, removed ${res.removed}, unchanged ${res.unchanged}, failed ${res.failed}`)
+      }
+    }).catch(err => {
+      log.r_warn('[userApiSync] auto sync failed:', err?.message ?? err)
+    })
+  })
 }

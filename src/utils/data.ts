@@ -27,6 +27,7 @@ const syncHostHistoryPrefix = storageDataPrefix.syncHostHistory
 const listPrefix = storageDataPrefix.list
 const dislikeListPrefix = storageDataPrefix.dislikeList
 const userApiPrefix = storageDataPrefix.userApi
+const userApiSyncConfigKey = storageDataPrefix.userApiSyncConfig
 const openStoragePathPrefix = storageDataPrefix.openStoragePath
 const selectedManagedFolderPrefix = storageDataPrefix.selectedManagedFolder
 
@@ -589,4 +590,70 @@ export const setUserApiAllowShowUpdateAlert = async(id: string, enable: boolean)
   if (!targetApi) return
   targetApi.allowShowUpdateAlert = enable
   await saveData(userApiPrefix, userApis)
+}
+
+const DEFAULT_USER_API_SYNC_CONFIG: LX.UserApi.UserApiSyncConfig = {
+  url: 'https://gitee.com/lx567567/lx-music-sources/raw/master/sources.json',
+  autoSync: true,
+  removeMissing: true,
+  lastSyncTime: 0,
+}
+
+export const getUserApiSyncConfig = async(): Promise<LX.UserApi.UserApiSyncConfig> => {
+  const saved = await getData<Partial<LX.UserApi.UserApiSyncConfig>>(userApiSyncConfigKey)
+  return {
+    ...DEFAULT_USER_API_SYNC_CONFIG,
+    ...(saved ?? {}),
+  }
+}
+
+export const saveUserApiSyncConfig = async(config: LX.UserApi.UserApiSyncConfig) => {
+  await saveData(userApiSyncConfigKey, config)
+}
+
+export const upsertSyncedUserApi = async(
+  script: string,
+  meta: { remoteUrl: string, syncedFrom: string, fallbackName?: string },
+): Promise<{ status: 'added' | 'updated' | 'unchanged', info: LX.UserApi.UserApiInfo }> => {
+  const result = /^\/\*[\S|\s]+?\*\//.exec(script)
+  if (!result) throw new Error(global.i18n.t('user_api_add_failed_tip'))
+
+  const scriptInfo = matchInfo(result[0])
+  scriptInfo.name ||= meta.fallbackName?.trim() || `user_api_${new Date().toLocaleString()}`
+
+  const existing = userApis.find(api => (meta.remoteUrl && api.remoteUrl === meta.remoteUrl) || api.name === scriptInfo.name)
+  if (existing) {
+    const oldScript = await getUserApiScript(existing.id)
+    const metaChanged = existing.remoteUrl !== meta.remoteUrl || existing.syncedFrom !== meta.syncedFrom
+    if (oldScript === script && !metaChanged) {
+      return { status: 'unchanged', info: existing }
+    }
+    const updatedInfo: LX.UserApi.UserApiInfo = {
+      ...existing,
+      ...scriptInfo,
+      remoteUrl: meta.remoteUrl,
+      syncedFrom: meta.syncedFrom,
+    }
+    const idx = userApis.findIndex(api => api.id === existing.id)
+    userApis[idx] = updatedInfo
+    await saveDataMultiple([
+      [userApiPrefix, userApis],
+      [`${userApiPrefix}${updatedInfo.id}`, script],
+    ])
+    return { status: 'updated', info: updatedInfo }
+  }
+
+  const apiInfo: LX.UserApi.UserApiInfo = {
+    id: `user_api_${Math.random().toString().substring(2, 5)}_${Date.now()}`,
+    ...scriptInfo,
+    allowShowUpdateAlert: true,
+    remoteUrl: meta.remoteUrl,
+    syncedFrom: meta.syncedFrom,
+  }
+  userApis.push(apiInfo)
+  await saveDataMultiple([
+    [userApiPrefix, userApis],
+    [`${userApiPrefix}${apiInfo.id}`, script],
+  ])
+  return { status: 'added', info: apiInfo }
 }

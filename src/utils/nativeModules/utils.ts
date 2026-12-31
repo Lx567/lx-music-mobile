@@ -99,3 +99,15 @@ export const requestIgnoreBatteryOptimization = async() => new Promise<boolean>(
     resolve(false)
   })
 })
+
+export const captureViewToCache = async(viewTag: number): Promise<string> => {
+  return UtilsModule.captureViewToCache(viewTag)
+}
+
+export const saveImageToGallery = async(filePath: string): Promise<string> => {
+  return UtilsModule.saveImageToGallery(filePath)
+}
+
+export const shareImage = async(filePath: string, shareTitle = '分享歌词海报'): Promise<void> => {
+  return UtilsModule.shareImage(filePath, shareTitle)
+}

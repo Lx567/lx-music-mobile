@@ -119,6 +119,20 @@ export default () => {
   }, [])
 
 
+  const lastSearchKeywordRef = useRef('')
+  const handleSubmitSearch = useCallback(() => {
+    const keyword = lastSearchKeywordRef.current.trim()
+    if (!keyword) return
+    void getListMusics(listState.activeListId).then(list => {
+      const results = searchListMusic(list, keyword)
+      if (results && results.length > 0) {
+        handleScrollToInfo(results[0])
+      } else {
+        toast('未在当前列表中找到匹配的歌曲')
+      }
+    })
+  }, [handleScrollToInfo])
+
   return (
     <View style={styles.container}>
       <View style={{ zIndex: 2 }}>
@@ -131,7 +145,11 @@ export default () => {
         />
         <ListSearchBar
           ref={listSearchBarRef}
-          onSearch={keyword => listMusicSearchRef.current?.search(keyword, layoutHeightRef.current)}
+          onSearch={keyword => {
+            lastSearchKeywordRef.current = keyword
+            listMusicSearchRef.current?.search(keyword, layoutHeightRef.current)
+          }}
+          onSubmit={handleSubmitSearch}
           onExitSearch={handleExitSearch}
         />
       </View>

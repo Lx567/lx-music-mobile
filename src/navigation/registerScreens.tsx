@@ -7,6 +7,8 @@ import {
   PlayDetail,
   SonglistDetail,
   Comment,
+  LyricSelect,
+  LyricPoster,
   // Setting,
 } from '@/screens'
 import { Provider } from '@/store/Provider'
@@ -16,6 +18,8 @@ import {
   PLAY_DETAIL_SCREEN,
   SONGLIST_DETAIL_SCREEN,
   COMMENT_SCREEN,
+  LYRIC_SELECT_SCREEN,
+  LYRIC_POSTER_SCREEN,
   VERSION_MODAL,
   PACT_MODAL,
   SYNC_MODE_MODAL,
@@ -44,6 +48,8 @@ export default () => {
   Navigation.registerComponent(PLAY_DETAIL_SCREEN, () => WrappedComponent(PlayDetail))
   Navigation.registerComponent(SONGLIST_DETAIL_SCREEN, () => WrappedComponent(SonglistDetail))
   Navigation.registerComponent(COMMENT_SCREEN, () => WrappedComponent(Comment))
+  Navigation.registerComponent(LYRIC_SELECT_SCREEN, () => WrappedComponent(LyricSelect))
+  Navigation.registerComponent(LYRIC_POSTER_SCREEN, () => WrappedComponent(LyricPoster))
   Navigation.registerComponent(VERSION_MODAL, () => WrappedComponent(VersionModal))
   Navigation.registerComponent(PACT_MODAL, () => WrappedComponent(PactModal))
   Navigation.registerComponent(SYNC_MODE_MODAL, () => WrappedComponent(SyncModeModal))

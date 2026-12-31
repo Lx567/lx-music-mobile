@@ -98,6 +98,14 @@ export const pause = () => {
   lrcTools.lrc!.pause()
 }
 
+export const addPlayHook = (hook: PlayHook) => {
+  lrcTools.addPlayHook(hook)
+}
+
+export const removePlayHook = (hook: PlayHook) => {
+  lrcTools.removePlayHook(hook)
+}
+
 // on lyric play hook
 export const useLrcPlay = (autoUpdate = true) => {
   const [lrcInfo, setLrcInfo] = useState(lrcTools.currentLineData)

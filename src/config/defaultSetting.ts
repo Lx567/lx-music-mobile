@@ -26,7 +26,7 @@ const defaultSetting: LX.AppSetting = {
   'player.timeoutExit': '',
   'player.timeoutExitPlayed': true,
   'player.isAutoCleanPlayedList': false,
-  'player.isHandleAudioFocus': true,
+  'player.isHandleAudioFocus': false,
   'player.isEnableAudioOffload': true,
   'player.isShowLyricTranslation': false,
   'player.isShowLyricRoma': false,

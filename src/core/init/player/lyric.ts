@@ -1,6 +1,7 @@
 import { init as initLyricPlayer, toggleTranslation, toggleRoma, play, pause, stop, setLyric, setPlaybackRate } from '@/core/lyric'
 import { updateSetting } from '@/core/common'
-import { onDesktopLyricPositionChange, showDesktopLyric, onLyricLinePlay, showRemoteLyric } from '@/core/desktopLyric'
+import { onDesktopLyricPositionChange, showDesktopLyric, onLyricLinePlay, showRemoteLyric, onLyricClick } from '@/core/desktopLyric'
+import { togglePlay } from '@/core/player/player'
 import playerState from '@/store/player/state'
 import { updateNowPlayingTitles } from '@/plugins/player/utils'
 import { setLastLyric } from '@/core/player/playInfo'
@@ -40,6 +41,14 @@ export default async(setting: LX.AppSetting) => {
       updateSetting({ 'player.isShowBluetoothLyric': false })
     })
   }
+  let lastClickTime = 0
+  onLyricClick(() => {
+    const now = Date.now()
+    if (now - lastClickTime < 350) return
+    lastClickTime = now
+    console.log('[DesktopLyric] click event received -> togglePlay()')
+    togglePlay()
+  })
   onDesktopLyricPositionChange(position => {
     updateSetting({
       'desktopLyric.position.x': position.x,

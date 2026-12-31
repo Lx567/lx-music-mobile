@@ -16,6 +16,14 @@ import com.facebook.react.bridge.ReadableMap;
 public class LyricModule extends ReactContextBaseJavaModule {
   private final ReactApplicationContext reactContext;
   Lyric lyric;
+
+  public synchronized Lyric getLyricInstance() {
+    if (lyric == null) {
+      lyric = new Lyric(reactContext, isShowTranslation, isShowRoma, playbackRate);
+      lyric.isRunPlayer = true;
+    }
+    return lyric;
+  }
   // final Map<String, Object> constants = new HashMap<>();
 
   boolean isShowTranslation = false;
@@ -89,42 +97,42 @@ public class LyricModule extends ReactContextBaseJavaModule {
   public void setLyric(String lyric, String translation, String romaLyric, Promise promise) {
     // Log.d("Lyric", "set lyric: " + lyric);
     // Log.d("Lyric", "set lyric translation: " + translation);
-    if (this.lyric != null) this.lyric.setLyric(lyric, translation, romaLyric);
+    getLyricInstance().setLyric(lyric, translation, romaLyric);
     promise.resolve(null);
   }
 
   @ReactMethod
   public void setPlaybackRate(float playbackRate, Promise promise) {
     this.playbackRate = playbackRate;
-    if (lyric != null) lyric.setPlaybackRate(playbackRate);
+    getLyricInstance().setPlaybackRate(playbackRate);
     promise.resolve(null);
   }
 
   @ReactMethod
   public void toggleTranslation(boolean isShowTranslation, Promise promise) {
     this.isShowTranslation = isShowTranslation;
-    if (lyric != null) lyric.toggleTranslation(isShowTranslation);
+    getLyricInstance().toggleTranslation(isShowTranslation);
     promise.resolve(null);
   }
 
   @ReactMethod
   public void toggleRoma(boolean isShowRoma, Promise promise) {
     this.isShowRoma = isShowRoma;
-    if (lyric != null) lyric.toggleRoma(isShowRoma);
+    getLyricInstance().toggleRoma(isShowRoma);
     promise.resolve(null);
   }
 
   @ReactMethod
   public void play(int time, Promise promise) {
     Log.d("Lyric", "play lyric: " + time);
-    if (lyric != null) lyric.play(time);
+    getLyricInstance().play(time);
     promise.resolve(null);
   }
 
   @ReactMethod
   public void pause(Promise promise) {
     Log.d("Lyric", "play pause");
-    if (lyric != null) lyric.pauseLyric();
+    getLyricInstance().pauseLyric();
     promise.resolve(null);
   }
 

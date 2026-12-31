@@ -6,6 +6,8 @@ import {
   PLAY_DETAIL_SCREEN,
   SONGLIST_DETAIL_SCREEN,
   COMMENT_SCREEN,
+  LYRIC_SELECT_SCREEN,
+  LYRIC_POSTER_SCREEN,
   // SETTING_SCREEN,
 } from './screenNames'
 
@@ -14,6 +16,7 @@ import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { getStatusBarStyle } from './utils'
 import { windowSizeTools } from '@/utils/windowSizeTools'
 import { type ListInfoItem } from '@/store/songlist/state'
+import { type SelectedLyricItem } from '@/screens/LyricSelect'
 
 // const store = getStore()
 // const getTheme = () => getter('common', 'theme')(store.getState())
@@ -385,6 +388,66 @@ export function pushCommentScreen(componentId: string) {
       },
     })
   })
+}
+
+function pushSimpleSlideScreen(componentId: string, name: string, passProps?: Record<string, any>) {
+  requestAnimationFrame(() => {
+    const theme = themeState.theme
+
+    void Navigation.push(componentId, {
+      component: {
+        name,
+        passProps,
+        options: {
+          topBar: {
+            visible: false,
+            height: 0,
+            drawBehind: false,
+          },
+          statusBar: {
+            drawBehind: true,
+            visible: true,
+            style: getStatusBarStyle(theme.isDark),
+            backgroundColor: 'transparent',
+          },
+          navigationBar: {
+            backgroundColor: theme['c-content-background'],
+          },
+          layout: {
+            componentBackgroundColor: theme['c-content-background'],
+          },
+          animations: {
+            push: {
+              content: {
+                translationX: {
+                  from: windowSizeTools.getSize().width,
+                  to: 0,
+                  duration: 300,
+                },
+              },
+            },
+            pop: {
+              content: {
+                translationX: {
+                  from: 0,
+                  to: windowSizeTools.getSize().width,
+                  duration: 300,
+                },
+              },
+            },
+          },
+        },
+      },
+    })
+  })
+}
+
+export function pushLyricSelectScreen(componentId: string) {
+  pushSimpleSlideScreen(componentId, LYRIC_SELECT_SCREEN)
+}
+
+export function pushLyricPosterScreen(componentId: string, lines: SelectedLyricItem[]) {
+  pushSimpleSlideScreen(componentId, LYRIC_POSTER_SCREEN, { lines })
 }
 
 // export function pushSettingScreen(componentId: string) {

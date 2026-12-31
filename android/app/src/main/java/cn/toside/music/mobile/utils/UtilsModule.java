@@ -3,15 +3,25 @@ package cn.toside.music.mobile.utils;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Rect;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.util.Log;
+import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 
@@ -27,8 +37,13 @@ import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.WritableArray;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.bridge.WritableNativeArray;
+import com.facebook.react.uimanager.UIManagerModule;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -380,6 +395,164 @@ public class UtilsModule extends ReactContextBaseJavaModule {
         promise.reject("ERROR", e);
       }
     }).start();
+  }
+
+  @ReactMethod
+  public void captureViewToCache(final int viewTag, final Promise promise) {
+    UIManagerModule uiManager = reactContext.getNativeModule(UIManagerModule.class);
+    if (uiManager == null) {
+      promise.reject("ERROR", "UIManagerModule unavailable");
+      return;
+    }
+    uiManager.addUIBlock(nativeViewHierarchyManager -> {
+      try {
+        View view = nativeViewHierarchyManager.resolveView(viewTag);
+        if (view == null) {
+          promise.reject("ERROR", "View not found");
+          return;
+        }
+        int width = view.getWidth();
+        int height = view.getHeight();
+        if (width <= 0 || height <= 0) {
+          promise.reject("ERROR", "View dimensions are zero");
+          return;
+        }
+        float scale = width < 1080 ? (1080f / width) : 1f;
+        int outWidth = Math.round(width * scale);
+        int outHeight = Math.round(height * scale);
+        final Bitmap bitmap = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.drawColor(Color.WHITE);
+        if (scale != 1f) {
+          canvas.scale(scale, scale);
+        }
+        view.draw(canvas);
+        new Thread(() -> {
+          try {
+            File cacheDir = reactContext.getCacheDir();
+            File[] oldFiles = cacheDir.listFiles((dir, name) -> name.startsWith("lyric_poster_") && name.endsWith(".png"));
+            if (oldFiles != null) {
+              for (File f : oldFiles) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+              }
+            }
+            File outFile = new File(cacheDir, "lyric_poster_" + System.currentTimeMillis() + ".png");
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+              bitmap.compress(Bitmap.CompressFormat.PNG, 100, fos);
+              fos.flush();
+            }
+            bitmap.recycle();
+            promise.resolve(outFile.getAbsolutePath());
+          } catch (Exception e) {
+            bitmap.recycle();
+            promise.reject("ERROR", e.getMessage(), e);
+          }
+        }).start();
+      } catch (Exception e) {
+        promise.reject("ERROR", e.getMessage(), e);
+      }
+    });
+  }
+
+  @ReactMethod
+  public void saveImageToGallery(final String filePath, final Promise promise) {
+    new Thread(() -> {
+      File srcFile = new File(filePath);
+      if (!srcFile.exists()) {
+        promise.reject("ERROR", "Source image file not found");
+        return;
+      }
+      String fileName = "lx_lyric_" + System.currentTimeMillis() + ".png";
+      try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          ContentValues values = new ContentValues();
+          values.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
+          values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+          values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/LX Music");
+          values.put(MediaStore.Images.Media.IS_PENDING, 1);
+
+          ContentResolver resolver = reactContext.getContentResolver();
+          Uri itemUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+          if (itemUri == null) {
+            promise.reject("ERROR", "Failed to create MediaStore entry");
+            return;
+          }
+          try (InputStream in = new FileInputStream(srcFile);
+               OutputStream out = resolver.openOutputStream(itemUri)) {
+            if (out == null) {
+              promise.reject("ERROR", "Failed to open MediaStore output stream");
+              return;
+            }
+            byte[] buf = new byte[8192];
+            int len;
+            while ((len = in.read(buf)) != -1) {
+              out.write(buf, 0, len);
+            }
+            out.flush();
+          }
+          values.clear();
+          values.put(MediaStore.Images.Media.IS_PENDING, 0);
+          resolver.update(itemUri, values, null, null);
+          promise.resolve(itemUri.toString());
+        } else {
+          File picturesDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES);
+          File appDir = new File(picturesDir, "LX Music");
+          if (!appDir.exists() && !appDir.mkdirs()) {
+            promise.reject("ERROR", "Failed to create Pictures/LX Music directory");
+            return;
+          }
+          File destFile = new File(appDir, fileName);
+          try (InputStream in = new FileInputStream(srcFile);
+               OutputStream out = new FileOutputStream(destFile)) {
+            byte[] buf = new byte[8192];
+            int len;
+            while ((len = in.read(buf)) != -1) {
+              out.write(buf, 0, len);
+            }
+            out.flush();
+          }
+          MediaScannerConnection.scanFile(
+            reactContext.getApplicationContext(),
+            new String[]{ destFile.getAbsolutePath() },
+            new String[]{ "image/png" },
+            null
+          );
+          promise.resolve(destFile.getAbsolutePath());
+        }
+      } catch (Exception e) {
+        promise.reject("ERROR", e.getMessage(), e);
+      }
+    }).start();
+  }
+
+  @ReactMethod
+  public void shareImage(final String filePath, final String shareTitle, final Promise promise) {
+    try {
+      File file = new File(filePath);
+      if (!file.exists()) {
+        promise.reject("ERROR", "Image file does not exist");
+        return;
+      }
+      Activity currentActivity = reactContext.getCurrentActivity();
+      if (currentActivity == null) {
+        promise.reject("ERROR", "No active activity");
+        return;
+      }
+      String authority = reactContext.getPackageName() + ".provider";
+      Uri contentUri = FileProvider.getUriForFile(reactContext, authority, file);
+      Intent shareIntent = new Intent(Intent.ACTION_SEND);
+      shareIntent.setType("image/png");
+      shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+      shareIntent.setClipData(ClipData.newRawUri("", contentUri));
+      shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      Intent chooser = Intent.createChooser(shareIntent, shareTitle);
+      chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      currentActivity.startActivity(chooser);
+      promise.resolve(null);
+    } catch (Exception e) {
+      promise.reject("ERROR", e.getMessage(), e);
+    }
   }
 }
 

@@ -1,6 +1,7 @@
 import { updateListMusics } from '@/core/list'
 import { setMaxplayTime, setNowPlayTime } from '@/core/player/progress'
-import { setCurrentTime, getDuration, getPosition } from '@/plugins/player'
+import { setCurrentTime, getDuration, getPosition, setStop } from '@/plugins/player'
+import { autoSwitchNextSource } from '@/core/player/player'
 import { formatPlayTime2 } from '@/utils/common'
 import { savePlayInfo } from '@/utils/data'
 import { throttleBackgroundTimer } from '@/utils/tools'
@@ -39,7 +40,17 @@ export default () => {
     })
   }
   const getMaxTime = async() => {
-    setMaxplayTime(await getDuration())
+    const duration = await getDuration()
+    setMaxplayTime(duration)
+
+    if (duration > 0 && duration < 30) {
+      if (playerState.playMusicInfo.musicInfo) {
+        console.log('Detected duration < 30s:', duration)
+        void setStop()
+        void autoSwitchNextSource(playerState.playMusicInfo.musicInfo, 'short_duration')
+        return
+      }
+    }
 
     if (playerState.playMusicInfo.musicInfo && 'source' in playerState.playMusicInfo.musicInfo && !playerState.playMusicInfo.musicInfo.interval) {
       // console.log(formatPlayTime2(playProgress.maxPlayTime))

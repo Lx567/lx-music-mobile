@@ -78,6 +78,9 @@ export const storageDataPrefix = {
   dislikeList: '@dislike_list',
 
   userApi: '@user_api__',
+  userApiSyncConfig: '@user_api_sync_config_v2',
+
+  lyricPosterConfig: '@lyric_poster_config',
 } as const
 
 // v0.x.x 版本的 data keys

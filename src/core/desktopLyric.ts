@@ -28,6 +28,7 @@ import { tranditionalize } from '@/utils/simplify-chinese-main'
 import { getPosition } from '@/plugins/player'
 export {
   onLyricLinePlay,
+  onLyricClick,
 } from '@/utils/nativeModules/lyricDesktop'
 
 export const showDesktopLyric = async() => {

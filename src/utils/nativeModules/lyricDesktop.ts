@@ -217,6 +217,18 @@ export const openOverlayPermissionActivity = async(): Promise<void> => {
   return LyricModule.openOverlayPermissionActivity()
 }
 
+export const onLyricClick = (handler: () => void): () => void => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+  const eventEmitter = new NativeEventEmitter(LyricModule)
+  const eventListener = eventEmitter.addListener('lyric-click', () => {
+    handler()
+  })
+
+  return () => {
+    eventListener.remove()
+  }
+}
+
 export const onPositionChange = (handler: (position: { x: number, y: number }) => void): () => void => {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
   const eventEmitter = new NativeEventEmitter(LyricModule)

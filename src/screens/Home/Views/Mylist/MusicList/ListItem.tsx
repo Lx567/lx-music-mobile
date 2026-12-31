@@ -9,14 +9,17 @@ import { useAssertApiSupport } from '@/store/common/hook'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import Text from '@/components/common/Text'
 import Badge from '@/components/common/Badge'
+import { addTempPlayList } from '@/core/player/tempPlayList'
+import { toast } from '@/utils/tools'
 
 export const ITEM_HEIGHT = scaleSizeH(LIST_ITEM_HEIGHT)
 
 
-export default memo(({ item, index, activeIndex, onPress, onShowMenu, onLongPress, selectedList, rowInfo, isShowAlbumName, isShowInterval }: {
+export default memo(({ item, index, activeIndex, isHighlight = false, onPress, onShowMenu, onLongPress, selectedList, rowInfo, isShowAlbumName, isShowInterval }: {
   item: LX.Music.MusicInfo
   index: number
   activeIndex: number
+  isHighlight?: boolean
   onPress: (item: LX.Music.MusicInfo, index: number) => void
   onLongPress: (item: LX.Music.MusicInfo, index: number) => void
   onShowMenu: (item: LX.Music.MusicInfo, index: number, position: { x: number, y: number, w: number, h: number }) => void
@@ -31,6 +34,10 @@ export default memo(({ item, index, activeIndex, onPress, onShowMenu, onLongPres
   // console.log(item.name, selectedList, selectedList.includes(item))
   const isSupported = useAssertApiSupport(item.source)
   const moreButtonRef = useRef<TouchableOpacity>(null)
+  const handlePlayNext = () => {
+    addTempPlayList([{ listId: '', musicInfo: item, isTop: true }])
+    toast('\u5df2\u6dfb\u52a0\u4e3a\u4e0b\u4e00\u9996\u64ad\u653e')
+  }
   const handleShowMenu = () => {
     if (moreButtonRef.current?.measure) {
       moreButtonRef.current.measure((fx, fy, width, height, px, py) => {
@@ -44,18 +51,38 @@ export default memo(({ item, index, activeIndex, onPress, onShowMenu, onLongPres
   const singer = `${item.singer}${isShowAlbumName && item.meta.albumName ? ` · ${item.meta.albumName}` : ''}`
 
   return (
-    <View style={{ ...styles.listItem, width: rowInfo.rowWidth, height: ITEM_HEIGHT, backgroundColor: isSelected ? theme['c-primary-background-hover'] : 'rgba(0,0,0,0)', opacity: isSupported ? 1 : 0.5 }}>
+    <View style={{
+      ...styles.listItem,
+      width: rowInfo.rowWidth,
+      height: ITEM_HEIGHT,
+      backgroundColor: isHighlight
+        ? (theme['c-primary-alpha-600'] ?? 'rgba(77, 175, 124, 0.4)')
+        : (isSelected ? theme['c-primary-background-hover'] : 'rgba(0,0,0,0)'),
+      borderLeftWidth: isHighlight ? 4 : 0,
+      borderLeftColor: theme['c-primary-font'],
+      opacity: isSupported ? 1 : 0.5,
+    }}>
       <TouchableOpacity style={styles.listItemLeft} onPress={() => { onPress(item, index) }} onLongPress={() => { onLongPress(item, index) }}>
         {
           active
             ? <Icon style={styles.sn} name="play-outline" size={13} color={theme['c-primary-font']} />
-            : <Text style={styles.sn} size={13} color={theme['c-300']}>{index + 1}</Text>
+            : (isHighlight
+                ? <Icon style={styles.sn} name="search-2" size={13} color={theme['c-primary-font']} />
+                : <Text style={styles.sn} size={13} color={theme['c-300']}>{index + 1}</Text>
+              )
         }
         <View style={styles.itemInfo}>
           {/* <View style={styles.listItemTitle}> */}
-          <Text color={active ? theme['c-primary-font'] : theme['c-font']} numberOfLines={1}>{item.name}</Text>
+          <Text
+            color={(active || isHighlight) ? theme['c-primary-font'] : theme['c-font']}
+            style={isHighlight ? { fontWeight: 'bold' } : undefined}
+            numberOfLines={1}
+          >
+            {item.name}
+          </Text>
           {/* </View> */}
           <View style={styles.listItemSingle}>
+            { isHighlight ? <Badge type="primary">已定位</Badge> : null }
             <Badge>{item.source.toUpperCase()}</Badge>
             <Text style={styles.listItemSingleText} size={11} color={active ? theme['c-primary-alpha-200'] : theme['c-500']} numberOfLines={1}>
               {singer}
@@ -69,6 +96,9 @@ export default memo(({ item, index, activeIndex, onPress, onShowMenu, onLongPres
         }
       </TouchableOpacity>
       {/* <View style={styles.listItemRight}> */}
+      <TouchableOpacity onPress={handlePlayNext} style={styles.actionBtn}>
+        <Icon name="nextMusic" style={{ color: theme['c-350'] }} size={13} />
+      </TouchableOpacity>
       <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.moreButton}>
         <Icon name="dots-vertical" style={{ color: theme['c-350'] }} size={12} />
       </TouchableOpacity>
@@ -78,6 +108,7 @@ export default memo(({ item, index, activeIndex, onPress, onShowMenu, onLongPres
 }, (prevProps, nextProps) => {
   return !!(prevProps.item === nextProps.item &&
     prevProps.index === nextProps.index &&
+    prevProps.isHighlight === nextProps.isHighlight &&
     prevProps.isShowAlbumName === nextProps.isShowAlbumName &&
     prevProps.isShowInterval === nextProps.isShowInterval &&
     prevProps.activeIndex != nextProps.index &&
@@ -148,13 +179,16 @@ const styles = createStyle({
     justifyContent: 'center',
   },
 
+  actionBtn: {
+    height: '80%',
+    paddingLeft: 10,
+    paddingRight: 10,
+    justifyContent: 'center',
+  },
   moreButton: {
     height: '80%',
-    paddingLeft: 16,
+    paddingLeft: 6,
     paddingRight: 16,
-    // paddingTop: 10,
-    // paddingBottom: 10,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
     justifyContent: 'center',
   },
 })

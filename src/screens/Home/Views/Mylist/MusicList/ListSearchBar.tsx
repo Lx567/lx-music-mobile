@@ -11,10 +11,11 @@ import { BorderWidths } from '@/theme'
 
 interface SearchInputProps {
   onSearch: (keywork: string) => void
+  onSubmit?: () => void
 }
 type SearchInputType = InputType
 
-const SearchInput = forwardRef<SearchInputType, SearchInputProps>(({ onSearch }, ref) => {
+const SearchInput = forwardRef<SearchInputType, SearchInputProps>(({ onSearch, onSubmit }, ref) => {
   const [text, setText] = useState('')
 
   const handleChangeText = (text: string) => {
@@ -25,6 +26,8 @@ const SearchInput = forwardRef<SearchInputType, SearchInputProps>(({ onSearch },
   return (
     <Input
       onChangeText={handleChangeText}
+      onSubmitEditing={onSubmit}
+      returnKeyType="search"
       placeholder="Search for something..."
       value={text}
       style={styles.input}
@@ -39,13 +42,14 @@ const SearchInput = forwardRef<SearchInputType, SearchInputProps>(({ onSearch },
 export interface ListSearchBarProps {
   onSearch: (keywork: string) => void
   onExitSearch: () => void
+  onSubmit?: () => void
 }
 export interface ListSearchBarType {
   show: () => void
   hide: () => void
 }
 
-export default forwardRef<ListSearchBarType, ListSearchBarProps>(({ onSearch, onExitSearch }, ref) => {
+export default forwardRef<ListSearchBarType, ListSearchBarProps>(({ onSearch, onExitSearch, onSubmit }, ref) => {
   const t = useI18n()
   // const isGetDetailFailedRef = useRef(false)
   const [visible, setVisible] = useState(false)

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-28",
+  "sources": [
+    {
+      "name": "示例音源 1（完整 URL）",
+      "url": "https://你的公网域名/sources/source1.js",
+      "enabled": true
+    },
+    {
+      "name": "示例音源 2（相对路径，与本 JSON 同目录）",
+      "url": "./source2.js",
+      "enabled": true
+    }
+  ]
+}

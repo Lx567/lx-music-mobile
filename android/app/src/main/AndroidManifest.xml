@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
       android:name=".MainApplication"
@@ -104,5 +107,28 @@
           android:name="android.support.FILE_PROVIDER_PATHS"
           android:resource="@xml/file_paths" />
       </provider>
+      <!-- LX Music 桌面卡片小组件 -->
+      <service
+        android:name="com.guichaguri.trackplayer.service.MusicService"
+        android:enabled="true"
+        android:exported="true"
+        android:foregroundServiceType="mediaPlayback"
+        tools:replace="android:foregroundServiceType" />
+
+    <receiver
+        android:name=".widget.LxWidgetProvider"
+        android:label="@string/widget_name"
+        android:exported="true">
+        <intent-filter>
+          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+          <action android:name="cn.toside.music.mobile.widget.ACTION_PLAY_PAUSE" />
+          <action android:name="cn.toside.music.mobile.widget.ACTION_PREV" />
+          <action android:name="cn.toside.music.mobile.widget.ACTION_NEXT" />
+          <action android:name="cn.toside.music.mobile.widget.ACTION_COLLECT" />
+        </intent-filter>
+        <meta-data
+          android:name="android.appwidget.provider"
+          android:resource="@xml/widget_music_info" />
+      </receiver>
     </application>
 </manifest>

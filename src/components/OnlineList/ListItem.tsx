@@ -8,7 +8,8 @@ import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import { LIST_ITEM_HEIGHT } from '@/config/constant'
-import { createStyle, type RowInfo } from '@/utils/tools'
+import { createStyle, toast, type RowInfo } from '@/utils/tools'
+import { addTempPlayList } from '@/core/player/tempPlayList'
 
 export const ITEM_HEIGHT = scaleSizeH(LIST_ITEM_HEIGHT)
 
@@ -46,6 +47,14 @@ export default memo(({ item, index, showSource, onPress, onLongPress, onShowMenu
   const isSelected = selectedList.includes(item)
 
   const moreButtonRef = useRef<TouchableOpacity>(null)
+  const handlePlayNext = () => {
+    addTempPlayList([{ listId: '', musicInfo: item, isTop: true }])
+    toast('\u5df2\u6dfb\u52a0\u4e3a\u4e0b\u4e00\u9996\u64ad\u653e')
+  }
+  const handleItemPress = () => {
+    toast(`正在播放：${item.name} - ${item.singer}`)
+    onPress(item, index)
+  }
   const handleShowMenu = () => {
     if (moreButtonRef.current?.measure) {
       moreButtonRef.current.measure((fx, fy, width, height, px, py) => {
@@ -60,7 +69,7 @@ export default memo(({ item, index, showSource, onPress, onLongPress, onShowMenu
 
   return (
     <View style={{ ...styles.listItem, width: rowInfo.rowWidth, height: ITEM_HEIGHT, backgroundColor: isSelected ? theme['c-primary-background-hover'] : 'rgba(0,0,0,0)' }}>
-      <TouchableOpacity style={styles.listItemLeft} onPress={() => { onPress(item, index) }} onLongPress={() => { onLongPress(item, index) }}>
+      <TouchableOpacity style={styles.listItemLeft} onPress={handleItemPress} onLongPress={() => { onLongPress(item, index) }}>
         <Text style={styles.sn} size={13} color={theme['c-300']}>{index + 1}</Text>
         <View style={styles.itemInfo}>
           <Text numberOfLines={1}>{item.name}</Text>
@@ -76,7 +85,10 @@ export default memo(({ item, index, showSource, onPress, onLongPress, onShowMenu
           ) : null
         }
       </TouchableOpacity>
-     <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.moreButton}>
+<TouchableOpacity onPress={handlePlayNext} style={styles.actionBtn}>
+        <Icon name="nextMusic" style={{ color: theme['c-350'] }} size={13} />
+      </TouchableOpacity>
+      <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.moreButton}>
         <Icon name="dots-vertical" style={{ color: theme['c-350'] }} size={12} />
       </TouchableOpacity>
     </View>
@@ -158,9 +170,15 @@ const styles = createStyle({
     flexBasis: 'auto',
     justifyContent: 'center',
   },
+  actionBtn: {
+    height: '80%',
+    paddingLeft: 10,
+    paddingRight: 10,
+    justifyContent: 'center',
+  },
   moreButton: {
     height: '80%',
-    paddingLeft: 16,
+    paddingLeft: 6,
     paddingRight: 16,
     // paddingTop: 10,
     // paddingBottom: 10,

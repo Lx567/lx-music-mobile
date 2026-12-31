@@ -20,6 +20,8 @@ import {
   removeTempPlayList,
 } from '@/core/player/tempPlayList'
 import { getMusicUrl, getPicPath, getLyricInfo } from '@/core/music'
+import { clearMusicUrlByMusic } from '@/utils/data'
+import { getOtherSource } from '@/core/music/utils'
 import { requestMsg } from '@/utils/message'
 import { getRandom } from '@/utils/common'
 import { filterList } from './utils'
@@ -28,6 +30,8 @@ import { checkIgnoringBatteryOptimization, checkNotificationPermission, debounce
 import { LIST_IDS } from '@/config/constant'
 import { addListMusics, removeListMusics } from '@/core/list'
 import { addDislikeInfo } from '@/core/dislikeList'
+import { state as userApiState } from '@/store/userApi'
+import { setApiSource } from '@/core/apiSource'
 
 // import { checkMusicFileAvailable } from '@renderer/utils/music'
 
@@ -132,6 +136,162 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
   })
 }
 
+
+interface SongUserApiCycle {
+  songId: string
+  triedApiIds: Set<string>
+  isSwitching: boolean
+}
+
+let currentSongCycle: SongUserApiCycle | null = null
+
+const songSourceCycleMap = new Map<string, {
+  sources: LX.Music.MusicInfoOnline[]
+  currentIndex: number
+  cycleCount: number
+}>()
+
+export const autoSwitchNextSource = async(
+  musicInfo: LX.Music.MusicInfo | LX.Download.ListItem,
+  reason: 'error' | 'short_duration' = 'error',
+  errorMessage?: string,
+) => {
+  const currentMusic = playerState.playMusicInfo.musicInfo
+  if (!currentMusic || currentMusic.id != musicInfo.id) return
+  const rawInfo = 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo
+  if (!rawInfo || !rawInfo.id) return
+  const key = rawInfo.id
+
+  if (!currentSongCycle || currentSongCycle.songId !== key) {
+    currentSongCycle = {
+      songId: key,
+      triedApiIds: new Set<string>(),
+      isSwitching: false,
+    }
+  }
+
+  if (currentSongCycle.isSwitching) return
+  currentSongCycle.isSwitching = true
+
+  const userApis = userApiState.list
+  const currentApiSource = settingState.setting['common.apiSource']
+
+  // Multi-userApi mode (自定义源切换: 1不行换2，2不行换1，直到所有自定义源都尝试过)
+  if (userApis.length > 1) {
+    currentSongCycle.triedApiIds.add(currentApiSource)
+
+    const allTried = userApis.every(api => currentSongCycle!.triedApiIds.has(api.id))
+    if (allTried) {
+      console.log('All user APIs failed for song:', rawInfo.name)
+      currentSongCycle = null
+      void setStop()
+      const failMsg = `所有自定义源均无法播放《${rawInfo.name}》，即将播放下一首`
+      setStatusText(failMsg)
+      global.app_event.error()
+      addDelayNextTimeout()
+      return
+    }
+
+    const currentIdx = userApis.findIndex(api => api.id === currentApiSource)
+    let nextIdx = (currentIdx + 1) % userApis.length
+    while (currentSongCycle.triedApiIds.has(userApis[nextIdx].id)) {
+      nextIdx = (nextIdx + 1) % userApis.length
+    }
+    const nextApi = userApis[nextIdx]
+
+    const currentTarget = rawInfo.meta.toggleMusicInfo ?? rawInfo
+    try {
+      await clearMusicUrlByMusic(currentTarget as LX.Music.MusicInfoOnline)
+    } catch {}
+
+    void setStop()
+
+    const reasonText = reason === 'short_duration' ? '歌曲时长小于30秒(试听)' : (errorMessage || '获取资源失败')
+    const tip = `${reasonText}，自动切换至自定义源 [${nextApi.name}]...`
+    setStatusText(tip)
+
+    setApiSource(nextApi.id)
+
+    try {
+      await Promise.race([
+        global.lx.apiInitPromise[0],
+        new Promise<boolean>(resolve => BackgroundTimer.setTimeout(() => resolve(false), 5000)),
+      ])
+    } catch {}
+
+    if (playerState.playMusicInfo.musicInfo?.id != musicInfo.id) return
+    currentSongCycle.isSwitching = false
+
+    setMusicUrl(musicInfo, true)
+    return
+  }
+
+  // Single or zero userApi fallback (平台源轮询或切歌)
+  currentSongCycle.isSwitching = false
+  const currentTarget = rawInfo.meta.toggleMusicInfo ?? rawInfo
+  try {
+    await clearMusicUrlByMusic(currentTarget as LX.Music.MusicInfoOnline)
+  } catch {}
+
+  let cycleInfo = songSourceCycleMap.get(key)
+  if (!cycleInfo || !cycleInfo.sources.length) {
+    try {
+      setStatusText(global.i18n.t('toggle_source_try') ?? '正在查找其他可用音源...')
+      const others = await getOtherSource(musicInfo, true)
+      if (others && others.length) {
+        cycleInfo = {
+          sources: others,
+          currentIndex: -1,
+          cycleCount: 0,
+        }
+        songSourceCycleMap.set(key, cycleInfo)
+      }
+    } catch (e) {
+      console.warn('getOtherSource error:', e)
+    }
+  }
+
+  if (!cycleInfo || !cycleInfo.sources.length) {
+    void setStop()
+    setStatusText('该歌曲无可用音源，即将播放下一首')
+    global.app_event.error()
+    addDelayNextTimeout()
+    return
+  }
+
+  cycleInfo.currentIndex = (cycleInfo.currentIndex + 1) % cycleInfo.sources.length
+  if (cycleInfo.currentIndex === 0) {
+    cycleInfo.cycleCount++
+  }
+
+  if (cycleInfo.cycleCount > 2) {
+    songSourceCycleMap.delete(key)
+    void setStop()
+    setStatusText('所有音源均尝试失败，即将切换下一首')
+    global.app_event.error()
+    addDelayNextTimeout()
+    return
+  }
+
+  const nextSource = cycleInfo.sources[cycleInfo.currentIndex]
+  if ('progress' in musicInfo) {
+    musicInfo.metadata.musicInfo.meta.toggleMusicInfo = nextSource
+  } else {
+    musicInfo.meta.toggleMusicInfo = nextSource
+  }
+
+  const reasonText = reason === 'short_duration' ? '歌曲时长小于30秒(试听)' : (errorMessage || '获取资源失败')
+  const sourceTag = nextSource.source.toUpperCase()
+  const progressText = `(${cycleInfo.currentIndex + 1}/${cycleInfo.sources.length})`
+
+  setStatusText(`${reasonText}，正在切换至 [${sourceTag}] 源...`)
+
+  BackgroundTimer.setTimeout(() => {
+    if (playerState.playMusicInfo.musicInfo?.id != musicInfo.id) return
+    setMusicUrl(musicInfo, true)
+  }, 1000)
+}
+
 export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh?: boolean) => {
   // addLoadTimeout()
   if (!diffCurrentMusicInfo(musicInfo)) return
@@ -142,9 +302,7 @@ export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
     setResource(musicInfo, url, playerState.progress.nowPlayTime)
   }).catch((err: any) => {
     console.log(err)
-    setStatusText(err.message as string)
-    global.app_event.error()
-    addDelayNextTimeout()
+    void autoSwitchNextSource(musicInfo, 'error', err?.message)
   }).finally(() => {
     if (musicInfo === playerState.playMusicInfo.musicInfo) {
       global.lx.gettingUrlId = ''

@@ -8,7 +8,7 @@ import { getListPosition, getListPrevSelectId, saveListPosition } from '@/utils/
 // import { useMusicList } from '@/store/list/hook'
 import { getListMusics, setActiveList } from '@/core/list'
 import ListItem, { ITEM_HEIGHT } from './ListItem'
-import { createStyle, getRowInfo } from '@/utils/tools'
+import { createStyle, getRowInfo, toast } from '@/utils/tools'
 import { usePlayInfo, usePlayMusicInfo } from '@/store/player/hook'
 import type { Position } from './ListMenu'
 import type { SelectMode } from './MultipleModeBar'
@@ -59,6 +59,8 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
   const rowInfo = useRef(getRowInfo())
   const isShowAlbumName = useSettingValue('list.isShowAlbumName')
   const isShowInterval = useSettingValue('list.isShowInterval')
+  const [highlightId, setHighlightId] = useState<string | null>(null)
+  const highlightTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   // console.log('render music list')
 
   useImperativeHandle(ref, () => ({
@@ -88,8 +90,21 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
     scrollToInfo(info) {
       void getListMusics(listState.activeListId).then((list) => {
         const index = list.findIndex(m => m.id == info.id)
-        if (index < 0) return
-        flatListRef.current?.scrollToIndex({ index: Math.floor(index / (rowInfo.current.rowNum ?? 1)), viewPosition: 0.3, animated: true })
+        if (index < 0) {
+          toast('未在当前列表中找到该歌曲')
+          return
+        }
+        flatListRef.current?.scrollToIndex({
+          index: Math.floor(index / (rowInfo.current.rowNum ?? 1)),
+          viewPosition: 0.5,
+          animated: true,
+        })
+        if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current)
+        setHighlightId(info.id)
+        toast(`已定位到第 ${index + 1} 首：${info.name}`)
+        highlightTimeoutRef.current = setTimeout(() => {
+          setHighlightId(null)
+        }, 4000)
       })
     },
     scrollToTop() {
@@ -221,6 +236,11 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
   }
 
   const handlePress = (item: LX.Music.MusicInfo, index: number) => {
+    if (highlightTimeoutRef.current) {
+      clearTimeout(highlightTimeoutRef.current)
+      highlightTimeoutRef.current = null
+    }
+    setHighlightId(null)
     // console.log(global.lx.homePagerIdle)
     requestAnimationFrame(() => {
       // console.log(global.lx.homePagerIdle)
@@ -254,6 +274,7 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
       item={item}
       index={index}
       activeIndex={activeIndex}
+      isHighlight={highlightId == item.id}
       onPress={handlePress}
       onLongPress={handleLongPress}
       onShowMenu={onShowMenu}
@@ -283,7 +304,7 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
       initialNumToRender={12}
       renderItem={renderItem}
       keyExtractor={getkey}
-      extraData={activeIndex}
+      extraData={`${activeIndex}_${highlightId}_${selectedList.length}`}
       getItemLayout={getItemLayout}
     />
   )

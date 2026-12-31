@@ -105,6 +105,7 @@ export const initSetting = async() => {
 
   // console.log(setting)
   const updatedSetting = updateSetting(setting, true)
+  updatedSetting.setting['player.isHandleAudioFocus'] = false
   void saveData(storageDataPrefix.setting, updatedSetting.setting)
 
   return updatedSetting

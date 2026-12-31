@@ -109,7 +109,7 @@ export default memo(({ host, setHost }: {
 
     if (enable) void addSyncHostHistory(host)
 
-    void (enable ? connectServer(host) : disconnectServer())
+    void (enable ? connectServer(host) : disconnectServer()).catch(() => {})
   }, [host, setIsEnableSync])
 
 
@@ -147,7 +147,7 @@ export default memo(({ host, setHost }: {
   const handleSetCode = useCallback(() => {
     // const code = authCode.trim()
     // if (code.length != 6) return
-    void connectServer(host, authCode)
+    void connectServer(host, authCode).catch(() => {})
     setAuthCode('')
     confirmAlertRef.current?.setVisible(false)
   }, [host, authCode])
